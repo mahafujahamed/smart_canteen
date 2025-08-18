@@ -7,17 +7,28 @@ if(!isset($_SESSION['admin'])){
 }
 
 if(isset($_POST['add'])){
-    $name = $_POST['name'];
-    $desc = $_POST['description'];
+    $name = mysqli_real_escape_string($conn, $_POST['name']);
+    $desc = mysqli_real_escape_string($conn, $_POST['description']);
     $price = $_POST['price'];
     $image = $_FILES['image']['name'];
     $tmp_name = $_FILES['image']['tmp_name'];
 
-    move_uploaded_file($tmp_name, "uploads/".$image);
+    // Move uploaded image
+    if(!empty($image)){
+        move_uploaded_file($tmp_name, "uploads/".$image);
+    }
 
-    $query = "INSERT INTO food (name, description, price, image) VALUES ('$name','$desc','$price','$image')";
-    mysqli_query($conn, $query);
-    $success = "Food item added!";
+    // Insert into food table
+    $query_food = "INSERT INTO food (name, description, price, image) 
+                   VALUES ('$name','$desc','$price','$image')";
+    mysqli_query($conn, $query_food);
+
+    // Insert into menu table (with default discount=0, rating=0)
+    $query_menu = "INSERT INTO menu (name, description, price, image, discount_percent, rating) 
+                   VALUES ('$name','$desc','$price','$image', 0, 0)";
+    mysqli_query($conn, $query_menu);
+
+    $success = "Food item added successfully and available in menu!";
 }
 ?>
 

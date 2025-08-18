@@ -25,24 +25,68 @@ if(isset($_POST['place_order'])){
     $email = $_POST['email'];
     $pickup_time = $_POST['pickup_time'];
     $payment_method = $_POST['payment_method'];
-    $items = implode(",", $_SESSION['cart']);
-    
-    mysqli_query($conn,"INSERT INTO orders (customer_name, customer_email, customer_phone, pickup_time, payment_method, food_id, status, order_date)
-        VALUES ('$name','$email','$phone','$pickup_time','$payment_method','$items','Pending',NOW())");
-    
-    $_SESSION['cart'] = [];
-    echo "<script>alert('Order placed successfully!'); window.location='index.php';</script>";
+
+    // calculate total price
+    $total_price = 0;
+    $cart_items = [];
+    if(isset($_SESSION['cart']) && count($_SESSION['cart'])>0){
+        $ids = implode(",", $_SESSION['cart']);
+        $result = mysqli_query($conn,"SELECT * FROM menu WHERE id IN ($ids)");
+        while($row = mysqli_fetch_assoc($result)){
+            $discountedPrice = $row['price'];
+            if(!empty($row['discount_percent']) && $row['discount_percent']>0){
+                $discountedPrice = $row['price'] - ($row['price']*$row['discount_percent']/100);
+            }
+            $total_price += $discountedPrice;
+            $cart_items[] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'price' => $discountedPrice
+            ];
+        }
+    }
+
+    // Insert order (without food_id now)
+    $query = "INSERT INTO orders (customer_name, customer_email, customer_phone, pickup_time, payment_method, total_price, status, order_date)
+        VALUES ('$name','$email','$phone','$pickup_time','$payment_method',$total_price,'Pending',NOW())";
+
+    if(mysqli_query($conn,$query)){
+        $order_id = mysqli_insert_id($conn);
+
+        // Insert each cart item into order_items table
+        foreach($cart_items as $item){
+            $food_id = $item['id'];
+            $price = $item['price'];
+            mysqli_query($conn,"INSERT INTO order_items (order_id, food_id, quantity, price) 
+                VALUES ($order_id,$food_id,1,$price)");
+        }
+
+        // ✅ Save order ID for tracking
+        $_SESSION['last_order_id'] = $order_id;
+
+        // Empty cart
+        $_SESSION['cart'] = [];
+
+        echo "<script>alert('Order placed successfully!'); window.location='track_order.php';</script>";
+        exit();
+    } else {
+        echo "<p style='color:red;text-align:center;'>Order failed. Please try again.</p>";
+    }
 }
 
-// Fetch cart items
+// Fetch cart items for display
 $cart_items = [];
 $total_price = 0;
 if(isset($_SESSION['cart']) && count($_SESSION['cart'])>0){
     $ids = implode(",", $_SESSION['cart']);
     $result = mysqli_query($conn,"SELECT * FROM menu WHERE id IN ($ids)");
     while($row = mysqli_fetch_assoc($result)){
+        $discountedPrice = $row['price'];
+        if(!empty($row['discount_percent']) && $row['discount_percent']>0){
+            $discountedPrice = $row['price'] - ($row['price']*$row['discount_percent']/100);
+        }
         $cart_items[] = $row;
-        $total_price += $row['price'];
+        $total_price += $discountedPrice;
     }
 }
 ?>
@@ -64,7 +108,7 @@ if(isset($_SESSION['cart']) && count($_SESSION['cart'])>0){
     }
 ?>
 <tr>
-    <td><img src="<?php echo '../admin/uploads/'.$item['image']; ?>" alt="" ></td>
+    <td><img src="<?php echo '../admin/uploads/'.$item['image']; ?>" alt="" style="width:60px;"></td>
     <td><?php echo htmlspecialchars($item['name']); ?></td>
     <td>
         <?php if($item['discount_percent']>0): ?>
@@ -118,4 +162,4 @@ if(isset($_SESSION['cart']) && count($_SESSION['cart'])>0){
 <p style="text-align:center;">No items in cart. <a href="index.php">Go back to menu</a></p>
 <?php endif; ?>
 
-<?php include('../includes/footer.php'); ?>
+<?php include('../includes/footer.php'); ?> 

@@ -195,3 +195,16 @@ CREATE TABLE IF NOT EXISTS orders (
 -- );
 
 -- -- Optional: insert empty orders table ready to accept orders
+
+
+-- updated database
+
+CREATE TABLE order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    food_id INT NOT NULL,
+    quantity INT NOT NULL DEFAULT 1,
+    price DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (food_id) REFERENCES menu(id)
+);
